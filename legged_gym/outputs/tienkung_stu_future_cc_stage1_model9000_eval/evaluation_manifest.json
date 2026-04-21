@@ -1,0 +1,64 @@
+{
+  "task": "tienkung_stu_future_cc_stage1",
+  "checkpoint": "/home/qsh/workspace_twist2/TWIST2/legged_gym/logs/tienkung_stu_future_cc_stage1/tk_cc_stage_train10000_0419_185234/model_9000.pt",
+  "motion_config": "/home/qsh/workspace_twist2/TWIST2/legged_gym/motion_data_configs/paper_tienkung4.yaml",
+  "selected_json": "/data/shared_folder/GMR/outputs/picture/tienkung_ei_accad_train20260329_120924/selected_motions.json",
+  "save_dir": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval",
+  "num_start_phases": 20,
+  "metrics": {
+    "joint_dof_error_deg": "Mean absolute active-DOF tracking error.",
+    "root_translation_error_cm": "Mean absolute root translation error.",
+    "root_rotation_error_deg": "Mean quaternion angular error of root orientation.",
+    "keybody_error_cm": "Mean absolute key-body position error in the env definition.",
+    "feet_slip_cm_s": "Mean feet slip metric reported by the env, converted to cm/s scale.",
+    "completion_rate": "Fraction of multi-start trials that reach motion end without early termination.",
+    "survival_ratio": "Mean survived steps divided by planned steps across multi-start trials.",
+    "stable_frame_ratio": "Fraction of frames with |roll| and |pitch| not exceeding 20 deg.",
+    "success_rate": "Completion plus tail key-body error and final stability constraints.",
+    "joint_acc_rms_deg_s2": "RMS of finite-difference active-DOF velocity changes.",
+    "action_delta_mean": "Mean norm of action differences between consecutive policy steps.",
+    "root_velocity_smoothness": "Mean norm of finite-difference base linear velocity."
+  },
+  "motions": [
+    {
+      "motion_id": "B3_walk1",
+      "title_cn": "稳态步行",
+      "title_en": "steady walk",
+      "relative_pkl_path": "Female1Walking_c3d/B3_-_walk1_stageii.pkl",
+      "tracking_overview": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_overview_B3_walk1.png",
+      "tail_keybody_error_threshold_cm": 2.0214666366135994
+    },
+    {
+      "motion_id": "C3_run",
+      "title_cn": "直线跑步",
+      "title_en": "forward run",
+      "relative_pkl_path": "Male2Running_c3d/C3_-_run_stageii.pkl",
+      "tracking_overview": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_overview_C3_run.png",
+      "tail_keybody_error_threshold_cm": 9.16130191180855
+    },
+    {
+      "motion_id": "D2_walk_to_ready",
+      "title_cn": "行走转武术预备姿态",
+      "title_en": "walk to ready stance",
+      "relative_pkl_path": "Male2MartialArtsStances_c3d/D2_-_walk_to_ready_stageii.pkl",
+      "tracking_overview": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_overview_D2_walk_to_ready.png",
+      "tail_keybody_error_threshold_cm": 5.114510801082494
+    },
+    {
+      "motion_id": "E3_advance",
+      "title_cn": "武术前进步",
+      "title_en": "martial arts advance",
+      "relative_pkl_path": "MartialArtsWalksTurns_c3d/E3_-_advance_stageii.pkl",
+      "tracking_overview": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_overview_E3_advance.png",
+      "tail_keybody_error_threshold_cm": 10.178692388122062
+    }
+  ],
+  "outputs": {
+    "tracking_summary_csv": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_summary.csv",
+    "tracking_phase_trials_csv": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_phase_trials.csv",
+    "tracking_summary_paper_tex": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/tracking_summary_paper.tex",
+    "stability_success_summary_png": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/stability_success_summary.png",
+    "continuity_summary_png": "/home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval/continuity_summary.png"
+  },
+  "example_command": "/home/qsh/miniconda3/envs/twist2/bin/python /home/qsh/workspace_twist2/TWIST2/legged_gym/legged_gym/scripts/paper_eval_g1_tracking.py --task tienkung_stu_future_cc_stage1 --checkpoint /path/to/your/model_xxxxx.pt --motion-config /home/qsh/workspace_twist2/TWIST2/legged_gym/motion_data_configs/paper_tienkung4.yaml --selected-json /data/shared_folder/GMR/outputs/picture/tienkung_ei_accad_train20260329_120924/selected_motions.json --save-dir /home/qsh/workspace_twist2/TWIST2/legged_gym/outputs/tienkung_stu_future_cc_stage1_model9000_eval --device cuda:3 --num-start-phases 20"
+}

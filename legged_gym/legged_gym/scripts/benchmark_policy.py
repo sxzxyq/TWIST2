@@ -37,6 +37,15 @@ import faulthandler
 from tqdm import tqdm
 from termcolor import cprint
 import numpy as np
+
+
+def safe_mean(values):
+    arr = np.asarray(values, dtype=np.float64)
+    if arr.size == 0:
+        return float("nan")
+    return float(np.nanmean(arr))
+
+
 def get_load_path(root, load_run=-1, checkpoint=-1, model_name_include="jit"):
     if checkpoint==-1:
         models = [file for file in os.listdir(root) if model_name_include in file]
@@ -83,10 +92,20 @@ def play(args):
     if env_cfg.env.record_video:
         env_cfg.env.episode_length_s = 10
 
-    # change motion file
-    # env_cfg.motion.motion_file = "/home/yanjieze/projects/g1_wbc/humanoid-motion-imitation/assets/mocap_data/converted/BoxLift2.pkl"
-    # env_cfg.motion.motion_file = f"{LEGGED_GYM_ROOT_DIR}/motion_data_configs/g1_mocap_test.yaml"
-    env_cfg.motion.motion_file = f"{LEGGED_GYM_ROOT_DIR}/motion_data_configs/g1_mocap_origin_test.yaml"
+    # Benchmark script was originally written for a G1-only motion pack.
+    # For non-G1 tasks, keep the task's native motion file so the evaluation
+    # stays aligned with the checkpoint's training data distribution.
+    if args.task.startswith("g1"):
+        g1_motion_file = f"{LEGGED_GYM_ROOT_DIR}/motion_data_configs/g1_mocap_origin_test.yaml"
+        if os.path.exists(g1_motion_file):
+            env_cfg.motion.motion_file = g1_motion_file
+        else:
+            cprint(
+                f"[benchmark_policy] Missing hardcoded G1 motion file: {g1_motion_file}. "
+                "Falling back to the task default motion file.",
+                "yellow",
+            )
+    cprint(f"[benchmark_policy] motion_file: {env_cfg.motion.motion_file}", "green")
     env_cfg.env.rand_reset = False
     env, _ = task_registry.make_env(name=args.task, args=args, env_cfg=env_cfg)
     obs = env.get_observations()
@@ -199,20 +218,29 @@ def play(args):
             error_tracking_root_rotation.append(env._error_tracking_root_rotation().item())
             error_tracking_root_vel.append(env._error_tracking_root_vel().item())
             error_tracking_root_ang_vel.append(env._error_tracking_root_ang_vel().item())
-            error_tracking_keybody_pos_single, error_tracking_keybody_pos_diff = env._error_tracking_keybody_pos()
-            
-            # key_bodies = ["left_rubber_hand", "right_rubber_hand", "left_ankle_roll_link", "right_ankle_roll_link", "left_knee_link", "right_knee_link", "left_elbow_link", "right_elbow_link", "head_mocap"] # 9 key bodies
-            keybody_hand_err = (error_tracking_keybody_pos_diff[0,0]+error_tracking_keybody_pos_diff[0,1])/2
-            error_tracking_keybody_pos_hand.append(keybody_hand_err.item())
-            keybody_feet_err = (error_tracking_keybody_pos_diff[0,2]+error_tracking_keybody_pos_diff[0,3])/2
-            error_tracking_keybody_pos_feet.append(keybody_feet_err.item())
-            keybody_knee_err = (error_tracking_keybody_pos_diff[0,4]+error_tracking_keybody_pos_diff[0,5])/2
-            error_tracking_keybody_pos_knee.append(keybody_knee_err.item())
-            keybody_elbow_err = (error_tracking_keybody_pos_diff[0,6]+error_tracking_keybody_pos_diff[0,7])/2
-            error_tracking_keybody_pos_elbow.append(keybody_elbow_err.item())
-            keybody_head_err = error_tracking_keybody_pos_diff[0,8]
-            error_tracking_keybody_pos_head.append(keybody_head_err.item())
-            
+            keybody_result = env._error_tracking_keybody_pos()
+            if isinstance(keybody_result, tuple):
+                error_tracking_keybody_pos_single, error_tracking_keybody_pos_diff = keybody_result
+
+                # key_bodies = ["left_rubber_hand", "right_rubber_hand", "left_ankle_roll_link", "right_ankle_roll_link", "left_knee_link", "right_knee_link", "left_elbow_link", "right_elbow_link", "head_mocap"] # 9 key bodies
+                keybody_hand_err = (error_tracking_keybody_pos_diff[0,0]+error_tracking_keybody_pos_diff[0,1])/2
+                error_tracking_keybody_pos_hand.append(keybody_hand_err.item())
+                keybody_feet_err = (error_tracking_keybody_pos_diff[0,2]+error_tracking_keybody_pos_diff[0,3])/2
+                error_tracking_keybody_pos_feet.append(keybody_feet_err.item())
+                keybody_knee_err = (error_tracking_keybody_pos_diff[0,4]+error_tracking_keybody_pos_diff[0,5])/2
+                error_tracking_keybody_pos_knee.append(keybody_knee_err.item())
+                keybody_elbow_err = (error_tracking_keybody_pos_diff[0,6]+error_tracking_keybody_pos_diff[0,7])/2
+                error_tracking_keybody_pos_elbow.append(keybody_elbow_err.item())
+                keybody_head_err = error_tracking_keybody_pos_diff[0,8]
+                error_tracking_keybody_pos_head.append(keybody_head_err.item())
+            else:
+                error_tracking_keybody_pos_single = keybody_result
+                error_tracking_keybody_pos_hand.append(float("nan"))
+                error_tracking_keybody_pos_feet.append(float("nan"))
+                error_tracking_keybody_pos_knee.append(float("nan"))
+                error_tracking_keybody_pos_elbow.append(float("nan"))
+                error_tracking_keybody_pos_head.append(float("nan"))
+
             error_tracking_keybody_pos.append(error_tracking_keybody_pos_single.item())
             error_feet_slip.append(env._error_feet_slip().item())
             
@@ -230,25 +258,25 @@ def play(args):
             if env.button_pressed:
                 print(f"env_id: {env.lookat_id:<{5}}")
     
-    total_error = np.mean(error_tracking_joint_dof) + np.mean(error_tracking_joint_vel) + np.mean(error_tracking_root_translation) + np.mean(error_tracking_root_rotation) + np.mean(error_tracking_root_vel) + np.mean(error_tracking_keybody_pos) + np.mean(error_feet_slip)
-    total_error += np.mean(error_tracking_root_ang_vel)
+    total_error = safe_mean(error_tracking_joint_dof) + safe_mean(error_tracking_joint_vel) + safe_mean(error_tracking_root_translation) + safe_mean(error_tracking_root_rotation) + safe_mean(error_tracking_root_vel) + safe_mean(error_tracking_keybody_pos) + safe_mean(error_feet_slip)
+    total_error += safe_mean(error_tracking_root_ang_vel)
     
     # print avg error
     cprint(f"Policy: {args.exptid}", "green")
-    cprint(f"avg error_tracking_joint_dof: {np.mean(error_tracking_joint_dof):.4f}", "green")
-    cprint(f"avg error_tracking_joint_vel: {np.mean(error_tracking_joint_vel):.4f}", "green")
-    cprint(f"avg error_tracking_root_translation: {np.mean(error_tracking_root_translation):.4f}", "green")
-    cprint(f"avg error_tracking_root_rotation: {np.mean(error_tracking_root_rotation):.4f}", "green")
-    cprint(f"avg error_tracking_root_vel: {np.mean(error_tracking_root_vel):.4f}", "green")
-    cprint(f"avg error_tracking_keybody_pos: {np.mean(error_tracking_keybody_pos):.4f}", "green")
-    cprint(f"avg error_feet_slip: {np.mean(error_feet_slip):.4f}", "green")
-    cprint(f"avg error_tracking_root_ang_vel: {np.mean(error_tracking_root_ang_vel):.4f}", "green")
+    cprint(f"avg error_tracking_joint_dof: {safe_mean(error_tracking_joint_dof):.4f}", "green")
+    cprint(f"avg error_tracking_joint_vel: {safe_mean(error_tracking_joint_vel):.4f}", "green")
+    cprint(f"avg error_tracking_root_translation: {safe_mean(error_tracking_root_translation):.4f}", "green")
+    cprint(f"avg error_tracking_root_rotation: {safe_mean(error_tracking_root_rotation):.4f}", "green")
+    cprint(f"avg error_tracking_root_vel: {safe_mean(error_tracking_root_vel):.4f}", "green")
+    cprint(f"avg error_tracking_keybody_pos: {safe_mean(error_tracking_keybody_pos):.4f}", "green")
+    cprint(f"avg error_feet_slip: {safe_mean(error_feet_slip):.4f}", "green")
+    cprint(f"avg error_tracking_root_ang_vel: {safe_mean(error_tracking_root_ang_vel):.4f}", "green")
     
-    cprint(f"avg error_tracking_keybody_pos_hand: {np.mean(error_tracking_keybody_pos_hand):.4f}", "green")
-    cprint(f"avg error_tracking_keybody_pos_feet: {np.mean(error_tracking_keybody_pos_feet):.4f}", "green")
-    cprint(f"avg error_tracking_keybody_pos_knee: {np.mean(error_tracking_keybody_pos_knee):.4f}", "green")
-    cprint(f"avg error_tracking_keybody_pos_elbow: {np.mean(error_tracking_keybody_pos_elbow):.4f}", "green")
-    cprint(f"avg error_tracking_keybody_pos_head: {np.mean(error_tracking_keybody_pos_head):.4f}", "green")
+    cprint(f"avg error_tracking_keybody_pos_hand: {safe_mean(error_tracking_keybody_pos_hand):.4f}", "green")
+    cprint(f"avg error_tracking_keybody_pos_feet: {safe_mean(error_tracking_keybody_pos_feet):.4f}", "green")
+    cprint(f"avg error_tracking_keybody_pos_knee: {safe_mean(error_tracking_keybody_pos_knee):.4f}", "green")
+    cprint(f"avg error_tracking_keybody_pos_elbow: {safe_mean(error_tracking_keybody_pos_elbow):.4f}", "green")
+    cprint(f"avg error_tracking_keybody_pos_head: {safe_mean(error_tracking_keybody_pos_head):.4f}", "green")
     
     cprint(f"total_error: {total_error:.4f}", "green")
     
@@ -256,19 +284,19 @@ def play(args):
     os.makedirs("benchmark_results", exist_ok=True)
     with open(f"benchmark_results/{args.proj_name}-{args.exptid}-{args.checkpoint}.txt", "w") as f:
         f.write(f"total_error: {total_error:.4f}\n")
-        f.write(f"avg error_tracking_joint_dof: {np.mean(error_tracking_joint_dof):.4f}\n")
-        f.write(f"avg error_tracking_joint_vel: {np.mean(error_tracking_joint_vel):.4f}\n")
-        f.write(f"avg error_tracking_root_translation: {np.mean(error_tracking_root_translation):.4f}\n")
-        f.write(f"avg error_tracking_root_rotation: {np.mean(error_tracking_root_rotation):.4f}\n")
-        f.write(f"avg error_tracking_root_vel: {np.mean(error_tracking_root_vel):.4f}\n")
-        f.write(f"avg error_tracking_keybody_pos: {np.mean(error_tracking_keybody_pos):.4f}\n")
-        f.write(f"avg error_feet_slip: {np.mean(error_feet_slip):.4f}\n")
-        f.write(f"avg error_tracking_root_ang_vel: {np.mean(error_tracking_root_ang_vel):.4f}\n")
-        f.write(f"avg error_tracking_keybody_pos_hand: {np.mean(error_tracking_keybody_pos_hand):.4f}\n")
-        f.write(f"avg error_tracking_keybody_pos_feet: {np.mean(error_tracking_keybody_pos_feet):.4f}\n")
-        f.write(f"avg error_tracking_keybody_pos_knee: {np.mean(error_tracking_keybody_pos_knee):.4f}\n")
-        f.write(f"avg error_tracking_keybody_pos_elbow: {np.mean(error_tracking_keybody_pos_elbow):.4f}\n")
-        f.write(f"avg error_tracking_keybody_pos_head: {np.mean(error_tracking_keybody_pos_head):.4f}\n")
+        f.write(f"avg error_tracking_joint_dof: {safe_mean(error_tracking_joint_dof):.4f}\n")
+        f.write(f"avg error_tracking_joint_vel: {safe_mean(error_tracking_joint_vel):.4f}\n")
+        f.write(f"avg error_tracking_root_translation: {safe_mean(error_tracking_root_translation):.4f}\n")
+        f.write(f"avg error_tracking_root_rotation: {safe_mean(error_tracking_root_rotation):.4f}\n")
+        f.write(f"avg error_tracking_root_vel: {safe_mean(error_tracking_root_vel):.4f}\n")
+        f.write(f"avg error_tracking_keybody_pos: {safe_mean(error_tracking_keybody_pos):.4f}\n")
+        f.write(f"avg error_feet_slip: {safe_mean(error_feet_slip):.4f}\n")
+        f.write(f"avg error_tracking_root_ang_vel: {safe_mean(error_tracking_root_ang_vel):.4f}\n")
+        f.write(f"avg error_tracking_keybody_pos_hand: {safe_mean(error_tracking_keybody_pos_hand):.4f}\n")
+        f.write(f"avg error_tracking_keybody_pos_feet: {safe_mean(error_tracking_keybody_pos_feet):.4f}\n")
+        f.write(f"avg error_tracking_keybody_pos_knee: {safe_mean(error_tracking_keybody_pos_knee):.4f}\n")
+        f.write(f"avg error_tracking_keybody_pos_elbow: {safe_mean(error_tracking_keybody_pos_elbow):.4f}\n")
+        f.write(f"avg error_tracking_keybody_pos_head: {safe_mean(error_tracking_keybody_pos_head):.4f}\n")
         print(f"output to benchmark_results/{args.proj_name}-{args.exptid}-{args.checkpoint}.txt")
         
     if args.record_video:

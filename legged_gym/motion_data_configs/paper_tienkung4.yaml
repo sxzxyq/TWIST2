@@ -1,0 +1,10 @@
+root_path: /data/shared_folder/GMR/outputs/tienkung_ei_accad_train20260329_120924
+motions:
+  - file: Female1Walking_c3d/B3_-_walk1_stageii.pkl
+    weight: 1.0
+  - file: Male2Running_c3d/C3_-_run_stageii.pkl
+    weight: 1.0
+  - file: Male2MartialArtsStances_c3d/D2_-_walk_to_ready_stageii.pkl
+    weight: 1.0
+  - file: MartialArtsWalksTurns_c3d/E3_-_advance_stageii.pkl
+    weight: 1.0

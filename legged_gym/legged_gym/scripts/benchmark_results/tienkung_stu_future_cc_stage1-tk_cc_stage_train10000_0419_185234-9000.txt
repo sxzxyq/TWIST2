@@ -1,0 +1,14 @@
+total_error: 2.9669
+avg error_tracking_joint_dof: 0.0805
+avg error_tracking_joint_vel: 0.6349
+avg error_tracking_root_translation: 0.8806
+avg error_tracking_root_rotation: 0.6278
+avg error_tracking_root_vel: 0.2014
+avg error_tracking_keybody_pos: 0.0192
+avg error_feet_slip: 0.0052
+avg error_tracking_root_ang_vel: 0.5174
+avg error_tracking_keybody_pos_hand: nan
+avg error_tracking_keybody_pos_feet: nan
+avg error_tracking_keybody_pos_knee: nan
+avg error_tracking_keybody_pos_elbow: nan
+avg error_tracking_keybody_pos_head: nan
